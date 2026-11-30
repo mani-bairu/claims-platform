@@ -5,6 +5,8 @@ import com.manideep.claims.reporting.service.ReportingService;
 import com.manideep.claims.shared.kafka.ClaimEvent;
 import com.manideep.claims.shared.kafka.EventTypes;
 import com.manideep.claims.shared.kafka.KafkaTopics;
+import com.manideep.claims.shared.websocket.LiveMessage;
+import com.manideep.claims.shared.websocket.RealtimePublisher;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.kafka.annotation.KafkaListener;
@@ -31,6 +33,7 @@ public class ReportingConsumer {
 
     private final ObjectMapper objectMapper;
     private final ReportingService reportingService;
+    private final RealtimePublisher realtimePublisher;
 
     @KafkaListener(topics = KafkaTopics.CLAIM_EVENTS, groupId = KafkaTopics.GROUP_REPORTING)
     public void onMessage(String message) {
@@ -41,6 +44,7 @@ public class ReportingConsumer {
         ExposureResponse exposure = reportingService.exposure();
         log.info("Exposure after {} {}: {} open claims, RM {}",
                 event.eventType(), event.claimNumber(), exposure.openClaims(), exposure.totalExposure());
-        // Step 8 adds: push a "reports changed" signal to the manager dashboard over WebSocket
+        // Signal the manager dashboard; the frontend reloads /api/staff/reports/* over REST
+        realtimePublisher.toDashboard(new LiveMessage("REPORTS_CHANGED", event.claimId(), event.claimNumber(), null));
     }
 }

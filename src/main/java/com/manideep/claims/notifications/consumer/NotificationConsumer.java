@@ -4,6 +4,8 @@ import com.manideep.claims.notifications.entity.Notification;
 import com.manideep.claims.notifications.service.NotificationService;
 import com.manideep.claims.shared.kafka.ClaimEvent;
 import com.manideep.claims.shared.kafka.KafkaTopics;
+import com.manideep.claims.shared.websocket.LiveMessage;
+import com.manideep.claims.shared.websocket.RealtimePublisher;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.kafka.annotation.KafkaListener;
@@ -17,6 +19,7 @@ import java.util.List;
  * for every message on claim-events.
  *
  *   JSON -> ClaimEvent -> duplicate check + save (one transaction, in the service)
+ *                      -> THEN push WebSocket signals (after the commit)
  *
  * If this method throws, KafkaErrorConfig retries 3 times, then sends the message to the DLT.
  */
@@ -27,6 +30,7 @@ public class NotificationConsumer {
 
     private final ObjectMapper objectMapper;
     private final NotificationService notificationService;
+    private final RealtimePublisher realtimePublisher;
 
     @KafkaListener(topics = KafkaTopics.CLAIM_EVENTS, groupId = KafkaTopics.GROUP_NOTIFICATIONS)
     public void onMessage(String message) {
@@ -34,7 +38,15 @@ public class NotificationConsumer {
 
         List<Notification> created = notificationService.createFromEvent(event);   // committed when this returns
 
+        // Push only what was saved. A duplicate created nothing, so nothing is pushed twice.
+        for (Notification n : created) {
+            LiveMessage signal = new LiveMessage(event.eventType(), event.claimId(), event.claimNumber(), n.getMessage());
+            if (n.getUserId() != null) {
+                realtimePublisher.toUser(n.getUserId(), signal);
+            } else {
+                realtimePublisher.toTeam(n.getTeamId(), signal);
+            }
+        }
         log.info("Handled {} for {}: {} notification(s)", event.eventType(), event.claimNumber(), created.size());
-        // Step 8 adds: push a WebSocket signal for each created notification (after the commit)
     }
 }
