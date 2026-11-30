@@ -2,6 +2,8 @@ package com.manideep.claims.claims.service;
 
 import com.manideep.claims.claims.dto.ClaimDetailResponse;
 import com.manideep.claims.claims.dto.ClaimSummary;
+import com.manideep.claims.claims.dto.ExposureRow;
+import com.manideep.claims.claims.dto.WorkloadRow;
 import com.manideep.claims.claims.entity.Claim;
 import com.manideep.claims.claims.entity.ClaimStatus;
 import com.manideep.claims.claims.mapper.ClaimMapper;
@@ -18,6 +20,7 @@ import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.List;
 import java.util.UUID;
 
 @Service
@@ -74,6 +77,16 @@ public class ClaimQueryService {
             throw new ClaimNotFoundException(claimId);
         }
         return detail(claim);
+    }
+
+    // ---------- figures for the reporting module ----------
+
+    public List<ExposureRow> exposureByType() {
+        return claimRepository.exposureByType(ClaimStatus.OPEN);
+    }
+
+    public List<WorkloadRow> workload() {
+        return claimRepository.workload(ClaimStatus.OPEN);
     }
 
     // ---------- helpers ----------
