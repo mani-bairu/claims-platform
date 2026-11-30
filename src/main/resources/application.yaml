@@ -50,3 +50,7 @@ management:
     web:
       exposure:
         include: health,info
+
+logging:
+  level:
+    org.apache.kafka: WARN          # hide noisy Kafka client logs
