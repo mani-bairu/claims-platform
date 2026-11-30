@@ -103,7 +103,7 @@ WebSocket is at `ws://localhost:8080/ws` (STOMP, JWT in the connect header). Cha
 - Frontend
 - Document upload
 - Backend in docker compose
-- More tests (only status rule tests for now)
+- Integration tests with real MySQL and Kafka (only unit tests for now)
 
 ## Next steps
 
