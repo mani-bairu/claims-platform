@@ -40,4 +40,12 @@ public class ClaimantClaimController {
     public ClaimDetailResponse myClaim(@PathVariable UUID claimId, @AuthenticationPrincipal UserPrincipal user) {
         return claimQueryService.myClaimDetail(claimId, user.id());
     }
+
+    // Claimant answers the officer's "request info"
+    @PostMapping("/{claimId}/respond")
+    public ClaimResponse respond(@PathVariable UUID claimId,
+                                 @Valid @RequestBody MessageRequest request,
+                                 @AuthenticationPrincipal UserPrincipal user) {
+        return claimService.respondToInfoRequest(claimId, user.id(), request.message());
+    }
 }
