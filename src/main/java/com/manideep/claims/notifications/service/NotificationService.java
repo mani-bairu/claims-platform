@@ -1,12 +1,20 @@
 package com.manideep.claims.notifications.service;
 
+import com.manideep.claims.notifications.dto.NotificationResponse;
 import com.manideep.claims.notifications.entity.Notification;
 import com.manideep.claims.notifications.repository.NotificationRepository;
 import com.manideep.claims.shared.kafka.ClaimEvent;
 import com.manideep.claims.shared.kafka.EventTypes;
 import com.manideep.claims.shared.kafka.KafkaTopics;
+import com.manideep.claims.shared.security.UserPrincipal;
+import com.manideep.claims.shared.web.PageResponse;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -59,6 +67,30 @@ public class NotificationService {
             default -> log.info("No notification for event type {}", e.eventType());
         }
         return notificationRepository.saveAll(created);
+    }
+
+    // ---------- REST: the inbox ----------
+
+    @Transactional(readOnly = true)
+    public PageResponse<NotificationResponse> inbox(UserPrincipal user, int page, int size) {
+        Pageable pageable = PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), 100),
+                Sort.by("createdAt").descending());
+        Page<Notification> result = user.teamId() == null
+                ? notificationRepository.findByUserId(user.id(), pageable)                       // claimant / manager
+                : notificationRepository.findByUserIdOrTeamId(user.id(), user.teamId(), pageable); // officer: mine + my team's
+        return PageResponse.from(result.map(NotificationResponse::from));
+    }
+
+    @Transactional
+    public void markRead(UUID notificationId, UserPrincipal user) {
+        Notification n = notificationRepository.findById(notificationId)
+                .orElseThrow(() -> new AccessDeniedException("Not your notification"));
+        boolean mine = user.id().equals(n.getUserId())
+                || (n.getTeamId() != null && n.getTeamId().equals(user.teamId()));
+        if (!mine) {
+            throw new AccessDeniedException("Not your notification");
+        }
+        n.setRead(true);   // saved at commit (dirty checking)
     }
 
     // ---------- ClaimEvent -> Notification (only the fields a notification needs) ----------
