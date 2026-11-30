@@ -23,6 +23,20 @@ docker compose up -d
 
 MySQL runs on port 3307. Tables get created on startup, and demo users and policies are added the first time.
 
+## Tests
+
+Unit tests (no database or Kafka needed):
+
+```
+./mvnw test -Dtest='ClaimStatusTest,ClaimServiceTest,NotificationServiceTest'
+```
+
+- ClaimStatusTest - allowed and blocked status moves
+- ClaimServiceTest - submit, idempotency key, policy check, assign, settle/reject rules
+- NotificationServiceTest - notifications created once, duplicates skipped
+
+I also tested the full flow manually in Postman (submit, pick up, request info, respond, settle, and the error cases).
+
 ## Users
 
 Password for all: `password123`
